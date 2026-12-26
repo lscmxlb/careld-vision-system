@@ -97,6 +97,19 @@
         <el-table-column label="备注" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">{{ row.remark || '-' }}</template>
         </el-table-column>
+        <el-table-column label="操作" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.voided === 1" type="info" size="small">已作废</el-tag>
+            <el-tooltip
+              v-else-if="(row.childRemaining ?? 0) < row.changeCount"
+              :content="`当前剩余 ${row.childRemaining ?? 0} 次，不足本次授予 ${row.changeCount} 次，不能取消授权`"
+              placement="top"
+            >
+              <span><el-button type="danger" link disabled>取消授权</el-button></span>
+            </el-tooltip>
+            <el-button v-else type="danger" link @click="openCancelDialog(row)">取消授权</el-button>
+          </template>
+        </el-table-column>
       </el-table>
 
       <!-- 分页 + 导出 -->
@@ -113,13 +126,43 @@
         </el-button>
       </div>
     </el-card>
+
+    <!-- 取消授权弹窗（必须填写取消原因） -->
+    <el-dialog
+      v-model="cancelVisible"
+      title="取消授权"
+      width="440px"
+      :close-on-click-modal="false"
+      @closed="resetCancelDialog"
+    >
+      <div class="cancel-tip">
+        确定取消该条授权记录吗？作废后该儿童可用授权次数将减少 {{ cancelTarget?.changeCount ?? 0 }} 次，且不可恢复。
+      </div>
+      <el-form ref="cancelFormRef" :model="cancelForm" :rules="cancelRules" label-position="top">
+        <el-form-item label="取消授权原因" prop="reason">
+          <el-input
+            v-model="cancelForm.reason"
+            type="textarea"
+            :rows="3"
+            maxlength="100"
+            show-word-limit
+            placeholder="请填写取消授权原因（必填）"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="cancelVisible = false">取消</el-button>
+        <el-button type="danger" :loading="cancelLoading" @click="handleSubmitCancel">确认取消授权</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 defineOptions({ name: 'StoreAuthorizationRecord' })
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
 import type { ChildServiceRecord } from '@/types'
 import { childApi } from '@/api'
@@ -195,6 +238,52 @@ const handleCurrentChange = (val: number) => {
   fetchData()
 }
 
+// ==================== 取消授权 ====================
+const cancelVisible = ref(false)
+const cancelLoading = ref(false)
+const cancelTarget = ref<ChildServiceRecord | null>(null)
+const cancelFormRef = ref<FormInstance>()
+const cancelForm = reactive({ reason: '' })
+const cancelRules: FormRules = {
+  reason: [
+    { required: true, whitespace: true, message: '请填写取消授权原因', trigger: 'blur' },
+    { max: 100, message: '取消授权原因不能超过 100 字', trigger: 'blur' }
+  ]
+}
+
+const openCancelDialog = (row: ChildServiceRecord) => {
+  cancelTarget.value = row
+  cancelForm.reason = ''
+  cancelVisible.value = true
+  nextTick(() => cancelFormRef.value?.clearValidate())
+}
+
+const resetCancelDialog = () => {
+  cancelTarget.value = null
+  cancelForm.reason = ''
+  cancelFormRef.value?.clearValidate()
+}
+
+const handleSubmitCancel = async () => {
+  if (!cancelFormRef.value || !cancelTarget.value) return
+  try {
+    await cancelFormRef.value.validate()
+  } catch {
+    return
+  }
+  cancelLoading.value = true
+  try {
+    await childApi.cancelAuthorization(cancelTarget.value.id, { reason: cancelForm.reason.trim() })
+    ElMessage.success('已取消授权')
+    cancelVisible.value = false
+    fetchData()
+  } catch {
+    // 错误已在拦截器处理
+  } finally {
+    cancelLoading.value = false
+  }
+}
+
 const handleExport = async () => {
   exporting.value = true
   try {
@@ -220,6 +309,7 @@ const handleExport = async () => {
       sheetName: '授权记录',
       columns: [
         { title: '授权时间', key: 'createdAt', width: 20 },
+        { title: '状态', key: 'voidedText', width: 10 },
         { title: '儿童姓名', key: 'childName', width: 12 },
         { title: '家长姓名', key: 'parentName', width: 12 },
         { title: '家长手机', key: 'phoneMask', width: 16 },
@@ -232,6 +322,7 @@ const handleExport = async () => {
       ],
       rows: rows.map((row) => ({
         createdAt: formatDateTime(row.createdAt),
+        voidedText: row.voided === 1 ? '已作废' : '有效',
         childName: row.childName || `儿童#${row.childId}`,
         parentName: row.parentName || '-',
         phoneMask: row.phoneMask || '-',
@@ -306,6 +397,12 @@ onMounted(() => {
     justify-content: flex-end;
     align-items: center;
     gap: 12px;
+  }
+
+  .cancel-tip {
+    margin-bottom: 12px;
+    color: #606266;
+    line-height: 1.6;
   }
 }
 </style>

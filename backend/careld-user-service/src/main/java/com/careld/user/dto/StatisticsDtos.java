@@ -144,9 +144,29 @@ public final class StatisticsDtos {
         private Long childCount;
         /** 养护服务次数（含养护中） */
         private Long careCount;
-        /** 本月预约数据（按预约日期，排除已取消） */
-        private Long monthlyReserveCount;
+        /** 总预约数量（全部未删除且非已取消） */
+        private Long totalReserveCount;
         /** 最后活跃日期（医生/医生助理最后登录，无记录为空） */
         private String lastActiveDate;
+    }
+
+    /**
+     * 医院数据统计-按时间段统计
+     */
+    @Data
+    public static class StorePeriodStats {
+        private Long storeId;
+        private String startDate;
+        private String endDate;
+        /** 期间新增儿童档案数量（未删除且非已隐藏，按建档时间） */
+        private long newChildCount;
+        /** 期间授权次数（预约授权/体验卡兑换有效记录条数，不含已作废） */
+        private long grantTimes;
+        /** 期间授权数量（上述记录授予次数合计） */
+        private long grantCount;
+        /** 期间预约次数（按预约日期，排除已取消，未删除） */
+        private long reserveCount;
+        /** 期间养护次数（按养护日期，含养护中，未删除） */
+        private long careCount;
     }
 }

@@ -103,6 +103,25 @@
             </el-radio-group>
             <div class="form-tip">需要审核：家长建档提交后，需医院审核通过才能正常使用；自动审核：家长提交后系统自动审核通过，无需医院操作</div>
           </el-form-item>
+          <el-form-item label="体验服务" prop="trialGiftEnabled">
+            <el-radio-group v-model="configForm.trialGiftEnabled">
+              <el-radio :value="0">不赠送体验服务</el-radio>
+              <el-radio :value="1">赠送</el-radio>
+            </el-radio-group>
+            <template v-if="configForm.trialGiftEnabled === 1">
+              <el-input-number
+                v-model="configForm.trialGiftCount"
+                :min="1"
+                :max="99"
+                :step="1"
+                :precision="0"
+                controls-position="right"
+                class="trial-gift-count"
+              />
+              <span class="trial-gift-unit">次体验服务</span>
+            </template>
+            <div class="form-tip">选择赠送后，医生或家长新增儿童档案时自动赠送对应次数的预约授权，家长可直接使用该次数预约服务；保存后立即生效</div>
+          </el-form-item>
         </el-form>
       </div>
 
@@ -201,7 +220,9 @@ const configForm = reactive({
   autoCompleteHours: 1.5,
   defaultShowStatuses: ['1', '2', '3', '4', '5'] as string[],
   childAuditMode: 0,
-  noShowRefund: 0
+  noShowRefund: 0,
+  trialGiftEnabled: 0,
+  trialGiftCount: 1
 })
 
 const configRules = {
@@ -223,7 +244,8 @@ const configRules = {
     }
   ],
   childAuditMode: [{ required: true, message: '请选择审核方式', trigger: 'change' }],
-  noShowRefund: [{ required: true, message: '请选择爽约次数是否返还', trigger: 'change' }]
+  noShowRefund: [{ required: true, message: '请选择爽约次数是否返还', trigger: 'change' }],
+  trialGiftEnabled: [{ required: true, message: '请选择是否赠送体验服务', trigger: 'change' }]
 }
 
 // ---------- 儿童档案 ----------
@@ -241,7 +263,9 @@ const loadConfig = async () => {
       autoCompleteHours: Number(config.autoCompleteHours),
       defaultShowStatuses: (config.defaultShowStatuses || '1,2,3,4,5').split(',').filter(Boolean),
       childAuditMode: config.childAuditMode ?? 0,
-      noShowRefund: config.noShowRefund ?? 0
+      noShowRefund: config.noShowRefund ?? 0,
+      trialGiftEnabled: config.trialGiftEnabled ?? 0,
+      trialGiftCount: config.trialGiftCount ?? 1
     })
   } catch {
     // 错误已在拦截器处理
@@ -270,7 +294,9 @@ const takeSnapshot = () =>
     autoCompleteHours: configForm.autoCompleteHours,
     defaultShowStatuses: [...configForm.defaultShowStatuses].sort().join(','),
     childAuditMode: configForm.childAuditMode,
-    noShowRefund: configForm.noShowRefund
+    noShowRefund: configForm.noShowRefund,
+    trialGiftEnabled: configForm.trialGiftEnabled,
+    trialGiftCount: configForm.trialGiftCount
   })
 
 const isDirty = computed(() => baseline.value !== '' && takeSnapshot() !== baseline.value)
@@ -381,6 +407,17 @@ onMounted(async () => {
   }
 
   .charge-unit {
+    margin-left: 8px;
+    color: #606266;
+    font-size: 14px;
+  }
+
+  .trial-gift-count {
+    width: 120px;
+    margin-left: 12px;
+  }
+
+  .trial-gift-unit {
     margin-left: 8px;
     color: #606266;
     font-size: 14px;

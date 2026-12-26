@@ -40,6 +40,12 @@ public interface ChildService {
                             String paymentMethod, Long doctorId, String doctorName,
                             String remark, Long operatorId);
 
+    /**
+     * 取消授权：作废授权记录（仅 change_type 1/6 且未作废），要求儿童当前剩余次数 ≥ 该记录授予次数；
+     * 原因必填；原记录备注注明作废时间/操作人/原因，扣减可用次数并写入 change_type=7 冲销流水
+     */
+    void cancelAuthorization(Long recordId, Long operatorId, String reason);
+
     /** 服务次数变更流水 */
     List<ChildServiceRecord> listServiceRecords(Long childId);
 

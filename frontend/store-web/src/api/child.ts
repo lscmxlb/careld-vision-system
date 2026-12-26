@@ -102,5 +102,10 @@ export const childApi = {
   // 授权记录开单医生姓名选项（去重快照，筛选下拉）
   getDoctorNames: (storeId?: number): Promise<string[]> => {
     return request.get('/children/service-records/doctor-names', { params: { storeId } })
+  },
+
+  // 取消授权（作废授权记录并扣减可用次数，原因必填）
+  cancelAuthorization: (id: number, data: { reason: string }): Promise<void> => {
+    return request.post(`/children/service-records/${id}/cancel`, data)
   }
 }

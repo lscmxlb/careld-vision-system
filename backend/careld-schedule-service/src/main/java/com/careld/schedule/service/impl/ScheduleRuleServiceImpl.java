@@ -173,6 +173,8 @@ public class ScheduleRuleServiceImpl implements ScheduleRuleService {
         def.setDefaultShowStatuses("1,2,3,4,5");
         def.setChildAuditMode(0);
         def.setNoShowRefund(0);
+        def.setTrialGiftEnabled(0);
+        def.setTrialGiftCount(1);
         return def;
     }
 
@@ -186,9 +188,21 @@ public class ScheduleRuleServiceImpl implements ScheduleRuleService {
         if (config.getNoShowRefund() != null && config.getNoShowRefund() != 0 && config.getNoShowRefund() != 1) {
             throw new BusinessException(400, "爽约次数是否返还不合法");
         }
+        if (config.getTrialGiftEnabled() != null && config.getTrialGiftEnabled() != 0 && config.getTrialGiftEnabled() != 1) {
+            throw new BusinessException(400, "体验服务是否赠送不合法");
+        }
+        if (config.getTrialGiftCount() != null && (config.getTrialGiftCount() < 1 || config.getTrialGiftCount() > 99)) {
+            throw new BusinessException(400, "赠送体验服务次数需在 1~99 之间");
+        }
         AppointmentConfig exist = configMapper.selectByStoreId(config.getStoreId());
         if (exist == null) {
             config.setId(null);
+            if (config.getTrialGiftEnabled() == null) {
+                config.setTrialGiftEnabled(0);
+            }
+            if (config.getTrialGiftCount() == null) {
+                config.setTrialGiftCount(1);
+            }
             configMapper.insert(config);
         } else {
             config.setId(exist.getId());

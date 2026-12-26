@@ -270,7 +270,7 @@
     </el-dialog>
 
     <!-- 数据统计弹窗 -->
-    <el-dialog v-model="statDialogVisible" width="720px" destroy-on-close>
+    <el-dialog v-model="statDialogVisible" width="720px" destroy-on-close :close-on-click-modal="false">
       <template #header="{ titleId, titleClass }">
         <span :id="titleId" :class="titleClass"><StoreLogo :store-type="statStoreType" />{{ statStoreName }} - 数据统计</span>
       </template>
@@ -309,13 +309,52 @@
               <div class="stat-label">养护服务次数</div>
             </div>
             <div class="stat-box">
-              <div class="stat-value">{{ statData.monthlyReserveCount }}</div>
-              <div class="stat-label">本月预约数据</div>
+              <div class="stat-value">{{ statData.totalReserveCount }}</div>
+              <div class="stat-label">总预约数量</div>
             </div>
             <div class="stat-box">
               <div class="stat-value">{{ statData.lastActiveDate || '-' }}</div>
               <div class="stat-label">最后活跃日期</div>
             </div>
+          </div>
+
+          <div class="stat-section-title">按时间段统计</div>
+          <div class="period-filter">
+            <el-date-picker
+              v-model="periodRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              format="YYYY-MM-DD"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              :clearable="false"
+              unlink-panels
+            />
+            <el-button type="primary" :loading="periodLoading" @click="fetchPeriodStats">查询</el-button>
+          </div>
+          <div v-loading="periodLoading" class="period-result">
+            <template v-if="periodStats">
+              <div class="stat-boxes stat-boxes-period">
+                <div class="stat-box">
+                  <div class="stat-value">{{ periodStats.newChildCount }}</div>
+                  <div class="stat-label">新增儿童档案数量</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-value">{{ periodStats.grantTimes }}/{{ periodStats.grantCount }}</div>
+                  <div class="stat-label">授权记录数量/授权次数</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-value">{{ periodStats.reserveCount }}</div>
+                  <div class="stat-label">预约次数</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-value">{{ periodStats.careCount }}</div>
+                  <div class="stat-label">养护次数</div>
+                </div>
+              </div>
+            </template>
+            <el-empty v-else-if="!periodLoading" description="请选择时间段后点击查询" :image-size="60" />
           </div>
         </template>
       </div>
@@ -331,7 +370,7 @@ import { Plus, Search } from '@element-plus/icons-vue'
 import { storeApi, orgApi, userApi, roleApi, statisticsApi, departmentApi, payApi } from '@/api'
 import StoreLogo from '@/components/StoreLogo.vue'
 import { useUserStore } from '@/stores/user'
-import type { Store, StoreQuery, OpsCenter, Agent, User, StoreOverview } from '@/types'
+import type { Store, StoreQuery, OpsCenter, Agent, User, StoreOverview, StorePeriodStats } from '@/types'
 import type { FormInstance, FormRules } from 'element-plus'
 import { regionData } from 'element-china-area-data'
 
@@ -503,6 +542,43 @@ const statLoading = ref(false)
 const statData = ref<StoreOverview | null>(null)
 const statStoreName = ref('')
 const statStoreType = ref<number>()
+const statStoreId = ref<number>()
+const periodRange = ref<string[]>([])
+const periodLoading = ref(false)
+const periodStats = ref<StorePeriodStats | null>(null)
+
+const formatLocalDate = (d: Date) => {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const defaultPeriodRange = (): [string, string] => {
+  const now = new Date()
+  return [formatLocalDate(new Date(now.getFullYear(), now.getMonth(), 1)), formatLocalDate(now)]
+}
+
+const fetchPeriodStats = async () => {
+  if (!statStoreId.value) return
+  const range = periodRange.value
+  if (!range || range.length !== 2 || !range[0] || !range[1]) {
+    ElMessage.warning('请选择开始日期和结束日期')
+    return
+  }
+  periodLoading.value = true
+  try {
+    periodStats.value = await statisticsApi.getStorePeriodStats({
+      storeId: statStoreId.value,
+      startDate: range[0],
+      endDate: range[1]
+    })
+  } catch (error) {
+    console.error('获取时间段统计数据失败', error)
+  } finally {
+    periodLoading.value = false
+  }
+}
 
 const getAgentName = (agentId?: number) => {
   const agent = allAgents.value.find(a => a.id === agentId)
@@ -692,11 +768,15 @@ const handleTrialSubmit = async () => {
 }
 
 const handleViewStatistics = async (row: Store) => {
+  statStoreId.value = row.id
   statStoreName.value = row.storeName
   statStoreType.value = row.storeType
   statData.value = null
+  periodRange.value = defaultPeriodRange()
+  periodStats.value = null
   statDialogVisible.value = true
   statLoading.value = true
+  fetchPeriodStats()
   try {
     statData.value = await statisticsApi.getStoreOverview(row.id)
   } catch (error) {
@@ -878,6 +958,22 @@ onMounted(() => {
     margin-top: 4px;
     font-size: 13px;
     color: #909399;
+  }
+  .period-filter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .period-result {
+    min-height: 84px;
+  }
+  .stat-boxes-period {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    .stat-box { padding: 14px 4px; }
+    .stat-value { font-size: 20px; }
+    .stat-label { font-size: 12px; }
   }
 }
 </style>

@@ -31,4 +31,8 @@ public class AppointmentConfig extends BaseEntity {
     private Integer childAuditMode;
     /** 爽约次数是否返还 0=否（默认，按现规则扣除） 1=是（视为自动取消，不扣次数） */
     private Integer noShowRefund;
+    /** 建档赠送体验服务 0=不赠送（默认） 1=赠送 */
+    private Integer trialGiftEnabled;
+    /** 建档赠送体验服务次数（默认1） */
+    private Integer trialGiftCount;
 }

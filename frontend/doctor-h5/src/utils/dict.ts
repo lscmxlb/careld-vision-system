@@ -55,6 +55,7 @@ export const CHANGE_TYPE_MAP: Record<number, { label: string; sign: string }> = 
   4: { label: '爽约退还', sign: '+' },
   5: { label: '爽约不退还', sign: '-' },
   6: { label: '体验卡兑换', sign: '+' },
+  7: { label: '授权作废', sign: '-' },
 }
 
 /* ---------------- 养护记录状态 ---------------- */

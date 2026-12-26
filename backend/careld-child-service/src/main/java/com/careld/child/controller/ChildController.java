@@ -256,6 +256,17 @@ public class ChildController {
                 changeType, doctorName, startDate, endDate, page, size, aesKey));
     }
 
+    @OperationLog(module = "children", action = "cancelGrant", description = "取消授权（作废授权记录）")
+    @Operation(summary = "取消授权：作废授权记录并扣减儿童可用次数（取消原因必填）")
+    @PostMapping("/service-records/{id}/cancel")
+    public Result<Void> cancelAuthorization(@PathVariable Long id,
+                                            @RequestBody Map<String, Object> body,
+                                            @RequestAttribute("userId") Long userId) {
+        String reason = body == null || body.get("reason") == null ? null : body.get("reason").toString();
+        childService.cancelAuthorization(id, userId, reason);
+        return Result.success();
+    }
+
     @Operation(summary = "授权记录开单医生姓名选项（去重，供筛选下拉）")
     @GetMapping("/service-records/doctor-names")
     public Result<List<String>> authorizationDoctorNames(

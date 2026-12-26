@@ -2,7 +2,7 @@
  * 数据统计相关API
  */
 import request from './request'
-import type { StoreTraffic, VisionImprovement, NationalSummary, StoreOverview } from '@/types'
+import type { StoreTraffic, VisionImprovement, NationalSummary, StoreOverview, StorePeriodStats } from '@/types'
 
 export const statisticsApi = {
   // 医院客流统计
@@ -35,6 +35,15 @@ export const statisticsApi = {
   // 单医院数据统计（基本信息 + 动态统计）
   getStoreOverview: (storeId: number): Promise<StoreOverview> => {
     return request.get('/statistics/store-overview', { params: { storeId } })
+  },
+
+  // 单医院按时间段统计（新增档案/授权次数与数量/预约次数/养护次数）
+  getStorePeriodStats: (params: {
+    storeId: number
+    startDate: string
+    endDate: string
+  }): Promise<StorePeriodStats> => {
+    return request.get('/statistics/store-period-stats', { params })
   },
 
   // 数据导出

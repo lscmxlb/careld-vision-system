@@ -25,6 +25,7 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,6 +42,10 @@ import java.util.stream.Collectors;
 public class ChildServiceImpl implements ChildService {
 
     private static final Set<String> ALLOWED_PAYMENT_METHODS = Set.of("自费支付", "医保-个人余额", "医保-统筹支付", "免费体验", "其它");
+
+    private static final DateTimeFormatter VOID_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private static final int REMARK_MAX_LENGTH = 255;
 
     /** 医生建档自动创建家长账号的默认初始密码（与医务人员默认密码一致） */
     private static final String DEFAULT_PARENT_PASSWORD = "4009993608";
@@ -83,6 +88,8 @@ public class ChildServiceImpl implements ChildService {
         profile.setStatus(1);
         profile.setChildCode(generateChildCode());
         childMapper.insert(profile);
+        // 「基础信息-儿童档案-体验服务」：配置赠送时，建档即赠送预约授权次数（家长可直接用该次数预约）
+        grantTrialGiftOnCreate(profile);
         // 建档成功通知：医生/医院侧建档即时生效；家长端建档在审核通过时另行通知
         if (profile.getAuditStatus() != null && profile.getAuditStatus() == 1) {
             Map<String, Object> payload = new LinkedHashMap<>();
@@ -101,6 +108,36 @@ public class ChildServiceImpl implements ChildService {
         }
         Integer mode = childMapper.selectChildAuditMode(storeId);
         return mode != null && mode == 1;
+    }
+
+    /**
+     * 建档赠送体验服务：门店配置「赠送x次体验服务」时，新建档案自动写入一条预约授权流水
+     * （change_type=1，与医生手动授权同口径），并增加档案剩余可约次数。
+     * 配置实时读取，医院端保存后对后续建档立即生效；未配置/不赠送不处理。
+     */
+    private void grantTrialGiftOnCreate(ChildProfile profile) {
+        if (profile.getStoreId() == null) {
+            return;
+        }
+        Integer enabled = childMapper.selectTrialGiftEnabled(profile.getStoreId());
+        if (enabled == null || enabled != 1) {
+            return;
+        }
+        Integer configured = childMapper.selectTrialGiftCount(profile.getStoreId());
+        int count = configured == null || configured < 1 ? 1 : configured;
+        ChildServiceRecord record = new ChildServiceRecord();
+        record.setChildId(profile.getId());
+        record.setStoreId(profile.getStoreId());
+        record.setChangeType(1);
+        record.setChangeCount(count);
+        record.setPaymentAmount(BigDecimal.ZERO);
+        record.setPaymentMethod("免费体验");
+        record.setDoctorId(profile.getDoctorId());
+        record.setDoctorName(profile.getDoctorName());
+        record.setOperatorId(UserContext.getCurrentUserId());
+        record.setRemark("建档赠送体验服务 " + count + " 次");
+        serviceRecordMapper.insertRecord(record);
+        serviceRecordMapper.changeRemaining(profile.getId(), count);
     }
 
     /**
@@ -557,6 +594,84 @@ public class ChildServiceImpl implements ChildService {
     }
 
     @Override
+    @Transactional
+    public void cancelAuthorization(Long recordId, Long operatorId, String reason) {
+        if (operatorId == null) {
+            throw new BusinessException(401, "未获取到操作人信息");
+        }
+        if (UserContext.getCurrentUserType() != null && UserContext.getCurrentUserType() == 3) {
+            throw new BusinessException(403, "无权操作该档案");
+        }
+        String trimmedReason = reason == null ? "" : reason.trim();
+        if (trimmedReason.isEmpty()) {
+            throw new BusinessException(400, "请填写取消授权原因");
+        }
+        if (trimmedReason.length() > 100) {
+            throw new BusinessException(400, "取消授权原因不能超过 100 字");
+        }
+        ChildServiceRecord record = serviceRecordMapper.selectById(recordId);
+        if (record == null) {
+            throw new BusinessException(404, "授权记录不存在");
+        }
+        if (record.getChangeType() == null || (record.getChangeType() != 1 && record.getChangeType() != 6)) {
+            throw new BusinessException(400, "仅预约授权或体验卡兑换记录支持取消授权");
+        }
+        if (record.getVoided() != null && record.getVoided() == 1) {
+            throw new BusinessException(400, "该授权记录已作废，请勿重复操作");
+        }
+        int grantCount = record.getChangeCount() == null ? 0 : record.getChangeCount();
+        if (grantCount <= 0) {
+            throw new BusinessException(400, "该授权记录授予次数无效，不能取消授权");
+        }
+        ChildProfile child = childMapper.selectById(record.getChildId());
+        if (child == null) {
+            throw new BusinessException(404, "档案不存在");
+        }
+        checkDetailScope(child);
+        int remaining = child.getRemainingCount() == null ? 0 : child.getRemainingCount();
+        if (remaining < grantCount) {
+            throw new BusinessException(400,
+                    "当前剩余次数不足（剩余 " + remaining + " 次，该记录授予 " + grantCount + " 次），不能取消授权");
+        }
+        String operatorName = childMapper.selectUserDisplayName(operatorId);
+        if (!StringUtils.hasText(operatorName)) {
+            operatorName = "操作人#" + operatorId;
+        }
+        String voidNote = LocalDateTime.now().format(VOID_TIME_FORMATTER)
+                + " 被 " + operatorName + " 作废；取消原因：" + trimmedReason;
+        String voidRemark = buildVoidRemark(record.getRemark(), voidNote);
+        if (serviceRecordMapper.voidRecord(recordId, voidRemark, operatorId) == 0) {
+            throw new BusinessException(400, "该授权记录已作废，请勿重复操作");
+        }
+        if (serviceRecordMapper.decreaseRemaining(record.getChildId(), grantCount) == 0) {
+            throw new BusinessException(400, "当前剩余次数不足，不能取消授权");
+        }
+        ChildServiceRecord offset = new ChildServiceRecord();
+        offset.setChildId(record.getChildId());
+        offset.setStoreId(record.getStoreId() != null ? record.getStoreId() : child.getStoreId());
+        offset.setChangeType(7);
+        offset.setChangeCount(-grantCount);
+        offset.setOperatorId(operatorId);
+        offset.setRemark("作废授权记录 #" + recordId + "，取消原因：" + trimmedReason);
+        serviceRecordMapper.insertRecord(offset);
+    }
+
+    /** 作废备注：保留原备注（超长截断），追加「时间 被 操作人 作废；取消原因：…」，总长不超过 remark 列宽 */
+    private String buildVoidRemark(String originalRemark, String voidNote) {
+        String note = voidNote.length() > REMARK_MAX_LENGTH ? voidNote.substring(0, REMARK_MAX_LENGTH) : voidNote;
+        String original = originalRemark == null ? "" : originalRemark.trim();
+        if (original.isEmpty()) {
+            return note;
+        }
+        int maxOriginal = REMARK_MAX_LENGTH - note.length() - 1;
+        if (maxOriginal <= 0) {
+            return note;
+        }
+        String kept = original.length() > maxOriginal ? original.substring(0, maxOriginal) : original;
+        return kept + "；" + note;
+    }
+
+    @Override
     public List<ChildServiceRecord> listServiceRecords(Long childId) {
         LambdaQueryWrapper<ChildServiceRecord> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ChildServiceRecord::getChildId, childId);
@@ -704,6 +819,7 @@ public class ChildServiceImpl implements ChildService {
             record.setChildName(StringUtils.hasText(plainName) ? plainName : child.getNameMask());
             record.setParentName(child.getParentName());
             record.setPhoneMask(child.getPhoneMask());
+            record.setChildRemaining(child.getRemainingCount() == null ? 0 : child.getRemainingCount());
         }
     }
 

@@ -53,7 +53,7 @@ const childId = ref(0)
 const records = ref<ChildServiceRecord[]>([])
 const loading = ref(false)
 
-/** 变更类型：1 预约授权 / 2 预约扣减 / 3 取消退还 / 4 爽约退还 / 5 爽约不退还 / 6 体验卡兑换 */
+/** 变更类型：1 预约授权 / 2 预约扣减 / 3 取消退还 / 4 爽约退还 / 5 爽约不退还 / 6 体验卡兑换 / 7 授权作废 */
 const CHANGE_TYPE_MAP: Record<number, string> = {
   1: '预约授权',
   2: '预约扣减',
@@ -61,6 +61,7 @@ const CHANGE_TYPE_MAP: Record<number, string> = {
   4: '爽约退还',
   5: '爽约不退还',
   6: '体验卡兑换',
+  7: '授权作废',
 }
 
 function typeText(type: number) {

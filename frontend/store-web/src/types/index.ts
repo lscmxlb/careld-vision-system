@@ -386,6 +386,10 @@ export interface AppointmentConfig {
   childAuditMode?: number
   /** 爽约次数是否返还 0=否（默认，按现规则扣除） 1=是（视为自动取消，不扣次数） */
   noShowRefund?: number
+  /** 建档赠送体验服务 0=不赠送（默认） 1=赠送 */
+  trialGiftEnabled?: number
+  /** 建档赠送体验服务次数（默认1） */
+  trialGiftCount?: number
 }
 
 /** 医务人员 */
@@ -440,7 +444,7 @@ export interface CareRecord {
 export interface ChildServiceRecord {
   id: number
   childId: number
-  changeType: number // 1=预约授权 2=预约扣减 3=取消退还 4=爽约退还 5=爽约不退还 6=体验卡兑换
+  changeType: number // 1=预约授权 2=预约扣减 3=取消退还 4=爽约退还 5=爽约不退还 6=体验卡兑换 7=授权作废
   changeCount: number
   remainingAfter?: number
   paymentAmount?: number
@@ -448,6 +452,7 @@ export interface ChildServiceRecord {
   doctorId?: number
   doctorName?: string
   remark?: string
+  voided?: number // 是否已作废 0=否 1=是
   createdAt: string
   /** 授权记录列表回填：儿童姓名（明文优先/掩码兜底） */
   childName?: string
@@ -455,6 +460,8 @@ export interface ChildServiceRecord {
   parentName?: string
   /** 授权记录列表回填：家长手机（脱敏） */
   phoneMask?: string
+  /** 授权记录列表回填：儿童当前可用次数（判断是否可取消授权） */
+  childRemaining?: number
 }
 
 /** 预约每日统计 */

@@ -31,6 +31,14 @@ public interface ChildMapper extends BaseMapper<ChildProfile> {
     @Select("SELECT child_audit_mode FROM appointment_config WHERE store_id = #{storeId} LIMIT 1")
     Integer selectChildAuditMode(@Param("storeId") Long storeId);
 
+    /** 门店「儿童档案-体验服务」建档赠送开关（appointment_config.trial_gift_enabled）：无配置返回 null，按不赠送处理 */
+    @Select("SELECT trial_gift_enabled FROM appointment_config WHERE store_id = #{storeId} LIMIT 1")
+    Integer selectTrialGiftEnabled(@Param("storeId") Long storeId);
+
+    /** 门店「儿童档案-体验服务」赠送次数（appointment_config.trial_gift_count）：无配置返回 null，按 1 次处理 */
+    @Select("SELECT trial_gift_count FROM appointment_config WHERE store_id = #{storeId} LIMIT 1")
+    Integer selectTrialGiftCount(@Param("storeId") Long storeId);
+
     @Select("<script>SELECT COUNT(*) FROM child_profile WHERE deleted_at IS NULL " +
             "<if test='storeId != null'>AND store_id = #{storeId} </if>" +
             "<if test='parentUserId != null'>AND parent_user_id = #{parentUserId} </if>" +
@@ -92,6 +100,10 @@ public interface ChildMapper extends BaseMapper<ChildProfile> {
     /** 当前登录用户的手机号（认领匹配用，与档案同库） */
     @Select("SELECT phone FROM sys_user WHERE id = #{userId} AND deleted_at IS NULL")
     String selectUserPhone(@Param("userId") Long userId);
+
+    /** 操作人显示名（优先真实姓名，其次用户名；取消授权作废备注用） */
+    @Select("SELECT COALESCE(NULLIF(real_name, ''), username) FROM sys_user WHERE id = #{userId} AND deleted_at IS NULL")
+    String selectUserDisplayName(@Param("userId") Long userId);
 
     /** 按手机号查账号（建档同步家长账号用：仅家长类型可复用，其余占用返回后由服务层忽略） */
     @Select("SELECT id, user_type, store_id FROM sys_user WHERE phone = #{phone} AND deleted_at IS NULL LIMIT 1")

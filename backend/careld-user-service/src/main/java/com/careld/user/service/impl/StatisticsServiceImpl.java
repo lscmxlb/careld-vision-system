@@ -40,13 +40,29 @@ public class StatisticsServiceImpl implements StatisticsService {
 
     @Override
     public StatisticsDtos.StoreOverview storeOverview(Long storeId) {
-        LocalDate today = LocalDate.now();
-        StatisticsDtos.StoreOverview overview = statisticsMapper.storeOverview(
-                storeId, today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()));
+        StatisticsDtos.StoreOverview overview = statisticsMapper.storeOverview(storeId);
         if (overview == null) {
             throw new BusinessException(404, "医院不存在");
         }
         return overview;
+    }
+
+    @Override
+    public StatisticsDtos.StorePeriodStats storePeriodStats(Long storeId, LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null) {
+            throw new BusinessException(400, "请选择开始日期和结束日期");
+        }
+        if (startDate.isAfter(endDate)) {
+            throw new BusinessException(400, "开始日期不能晚于结束日期");
+        }
+        StatisticsDtos.StorePeriodStats stats = statisticsMapper.storePeriodStats(storeId, startDate, endDate);
+        if (stats == null) {
+            throw new BusinessException(404, "医院不存在");
+        }
+        stats.setStoreId(storeId);
+        stats.setStartDate(startDate.toString());
+        stats.setEndDate(endDate.toString());
+        return stats;
     }
 
     @Override

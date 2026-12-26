@@ -41,6 +41,16 @@ public class StatisticsController {
         return Result.success(statisticsService.storeOverview(DataScopeHelper.resolveStoreId(storeId)));
     }
 
+    @Operation(summary = "医院数据统计-按时间段统计（新增档案/授权次数与数量/预约/养护）")
+    @GetMapping("/store-period-stats")
+    public Result<StatisticsDtos.StorePeriodStats> storePeriodStats(
+            @RequestParam("storeId") Long storeId,
+            @RequestParam("startDate") LocalDate startDate,
+            @RequestParam("endDate") LocalDate endDate) {
+        return Result.success(statisticsService.storePeriodStats(
+                DataScopeHelper.resolveStoreId(storeId), startDate, endDate));
+    }
+
     @Operation(summary = "门店客流统计")
     @GetMapping("/store-traffic")
     public Result<StatisticsDtos.StoreTraffic> storeTraffic(

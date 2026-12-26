@@ -437,8 +437,25 @@ export interface StoreOverview {
   centerName?: string
   childCount: number
   careCount: number
-  monthlyReserveCount: number
+  totalReserveCount: number
   lastActiveDate?: string
+}
+
+// 医院数据统计-按时间段统计
+export interface StorePeriodStats {
+  storeId: number
+  startDate: string
+  endDate: string
+  /** 期间新增儿童档案数量 */
+  newChildCount: number
+  /** 期间授权次数（有效授权/兑换记录条数） */
+  grantTimes: number
+  /** 期间授权数量（授予次数合计） */
+  grantCount: number
+  /** 期间预约次数 */
+  reserveCount: number
+  /** 期间养护次数 */
+  careCount: number
 }
 
 // ==================== 操作日志相关 ====================

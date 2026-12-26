@@ -15,6 +15,8 @@ public interface StatisticsService {
 
     StatisticsDtos.StoreOverview storeOverview(Long storeId);
 
+    StatisticsDtos.StorePeriodStats storePeriodStats(Long storeId, LocalDate startDate, LocalDate endDate);
+
     StatisticsDtos.StoreTraffic storeTraffic(Long storeId, LocalDate startDate, LocalDate endDate, String groupBy);
 
     StatisticsDtos.VisionImprovement visionImprovement(Long storeId, LocalDate startDate, LocalDate endDate);

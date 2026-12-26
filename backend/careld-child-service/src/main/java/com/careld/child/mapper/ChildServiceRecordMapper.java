@@ -21,6 +21,20 @@ public interface ChildServiceRecordMapper extends BaseMapper<ChildServiceRecord>
     int changeRemaining(@Param("childId") Long childId, @Param("delta") int delta);
 
     /**
+     * 扣减可用次数（剩余不足时不更新，返回 0 由调用方回滚）
+     */
+    @Update("UPDATE child_profile SET remaining_count = remaining_count - #{count} "
+            + "WHERE id = #{childId} AND remaining_count >= #{count}")
+    int decreaseRemaining(@Param("childId") Long childId, @Param("count") int count);
+
+    /**
+     * 标记授权记录已作废并写入作废备注（仅未作废记录可更新；返回 0 表示已作废/不存在）
+     */
+    @Update("UPDATE child_service_record SET voided = 1, remark = #{remark}, updated_by = #{operatorId} "
+            + "WHERE id = #{id} AND deleted_at IS NULL AND voided = 0")
+    int voidRecord(@Param("id") Long id, @Param("remark") String remark, @Param("operatorId") Long operatorId);
+
+    /**
      * 写入次数变更流水
      */
     @Insert("INSERT INTO child_service_record (child_id, store_id, change_type, change_count, appointment_id, payment_amount, payment_method, doctor_id, doctor_name, operator_id, remark, created_at, updated_at) "
